@@ -659,6 +659,18 @@ function calc(y, p, it) {
   const exact = Math.max(run, 0), r = roundPrice(exact);
   return { lines, exact, main: r.main, alt: r.alt };
 }
+// ===== زيادة مؤقّتة على هامش الشراء (المالك ٣-١٢-٢٠٢٦، لأسبوعين) =====
+// رولكس فقط: سعر الجديد أقل من ٥٬٠٠٠ د.ك ← +٢٪ ، و٥٬٠٠٠ فأكثر ← +١٪ ، للجديد والمستخدم.
+// فرق الجديد/المستخدم (usedPct) وخصم السنين لا يتغيّران. النِّسَب المحفوظة لا تُمَسّ.
+// للإرجاع: on: false.
+const SUR = { on: true, brand: "Rolex", limit: 5000, below: 2, above: 1 };
+// الشريحة تُحسب من سعر القروب بالدينار حتى لا تختلف بين إدخال الدينار والريال
+const tierKwd = (p) => { const a = priceSrc === "auto" ? autoOf(itemId) : null; return a && a.kd > 0 ? a.kd : p; };
+const surOf = (fam, p) => { const k = tierKwd(p); return SUR.on && brandOf(fam) === SUR.brand && k > 0 ? (k < SUR.limit ? SUR.below : SUR.above) : 0; };
+const withSur = (it, fam, p) => { const x = surOf(fam, p); if (!x) return it;
+  const add = (v) => Math.round((Number(v || 0) + x) * 100) / 100;
+  return { ...it, nMin: add(it.nMin), nMax: add(it.nMax), mMin: add(it.mMin), mMax: add(it.mMax) }; };
+
 const buyOf = (sell, min, max) => {
   const a = r90(sell * (1 - max / 100)), b = r90(sell * (1 - min / 100));
   return { lo: Math.min(a, b), hi: Math.max(a, b) };
@@ -686,7 +698,8 @@ function render() {
   const fam = curFam(), it = curItem();
   const p = enteredKwd(), has = !isNaN(p) && p > 0;
   const isNew = mode === "new";
-  const buyMin = isNew ? it.nMin : it.mMin, buyMax = isNew ? it.nMax : it.mMax;
+  const eff = withSur(it, fam, p);
+  const buyMin = isNew ? eff.nMin : eff.mMin, buyMax = isNew ? eff.nMax : eff.mMax;
   const buyPctTxt = buyMin === buyMax ? String(buyMin) : `${buyMin}–${buyMax}`;
   let R = null;
   if (has) {
@@ -826,10 +839,11 @@ function sheetAsk() {
 }
 
 function sheetTable(p, it, fam, years) {
+  const eff = withSur(it, fam, p);
   return `<div class="mask" onclick="closeSheet()"><div class="sheet" onclick="event.stopPropagation()">
     <div class="sh-top"><b>${esc(it.name)} — New ${fmt(disp(p))} ${unit()}</b><button class="x" onclick="closeSheet()">✕</button></div>
     <div class="sh-body">
-      ${years.map((y) => { const r = calc(y, p, it), b = buyOf(r.main, it.mMin, it.mMax);
+      ${years.map((y) => { const r = calc(y, p, it), b = buyOf(r.main, eff.mMin, eff.mMax);
         return `<button class="opt ${y === year ? "on" : ""}" onclick="setYear(${y});closeSheet()">
           <span style="display:flex;align-items:center;gap:7px;font-weight:600" class="num"><span class="dot" style="background:${eraDot(y)}"></span>${y}</span>
           <span class="num" style="font-weight:700;color:var(--grn)">${fmt(dispR(r.main))}</span>
@@ -891,6 +905,7 @@ function sheetRules(fam, it) {
         <div><span class="lbl">Reference</span><input id="d_ref" class="ltr" value="${esc(d.ref)}" oninput="setD('ref',this.value)"></div>
         <div><span class="lbl">Note</span><input id="d_note" value="${esc(d.note)}" oninput="setD('note',this.value)"></div>
       </div>
+      ${SUR.on && brandOf(fam) === SUR.brand ? `<div style="margin-top:8px;padding:8px;border-radius:8px;background:#FFF4DC;color:#6A4B00;font-size:12px">Temporary: +${SUR.below}% buy margin under ${SUR.limit.toLocaleString("en-US")} KWD, +${SUR.above}% from ${SUR.limit.toLocaleString("en-US")}. Fields below are the base values.</div>` : ""}
       <div style="margin-top:8px"><span class="lbl">New → Used %</span><input id="d_usedPct" inputmode="decimal" value="${esc(d.usedPct)}" oninput="setD('usedPct',this.value)"></div>
       <div class="g2" style="margin-top:8px">
         <div><span class="lbl">New margin from %</span><input id="d_nMin" inputmode="decimal" value="${esc(d.nMin)}" oninput="setD('nMin',this.value)"></div>
@@ -1114,15 +1129,16 @@ function impCfg() {
 }
 function copyOne() {
   const it = curItem(), fam = curFam(), p = enteredKwd();
+  const eff = withSur(it, fam, p);
   if (mode === "new") {
-    const b = buyOf(p, it.nMin, it.nMax);
+    const b = buyOf(p, eff.nMin, eff.nMax);
     copyTxt(`${brandOf(fam)} ${fam.name} ${it.name}${it.ref ? ` (${it.ref})` : ""} • New\n${copyLines(p, b)}`)
       .then(() => toast("Copied ✓"));
     return;
   }
   const c0 = calc(year, p, it);
   const sell = (altPick !== null && (altPick === c0.main || altPick === c0.alt)) ? altPick : c0.main;
-  const b = buyOf(sell, it.mMin, it.mMax);
+  const b = buyOf(sell, eff.mMin, eff.mMax);
   copyTxt(`${brandOf(fam)} ${fam.name} ${it.name}${it.ref ? ` (${it.ref})` : ""} • ${year} • ${cardOf(year)}\n${copyLines(sell, b)}`)
     .then(() => toast("Copied ✓"));
 }
@@ -1378,7 +1394,7 @@ window.addEventListener("beforeunload", stopHeartbeat);
 // وإن تغيّر نعيد التحميل. لا شيء يضيع: الساعة والسعر المُدخل محفوظان
 // بالتخزين المحلي (persist) ويرجعان بعد التحميل، والدخول يبقى قائمًا.
 // الفحص عند العودة فقط — لا مؤقّت — حتى لا تُعاد الصفحة وهو يكتب سعرًا.
-const BUILD = "2026-11-28-selltop";
+const BUILD = "2026-12-03-surcharge";
 let lastBuildCheck = 0;
 async function checkBuild() {
   if (Date.now() - lastBuildCheck < 60000) return;   // مرة كل دقيقة على الأكثر
