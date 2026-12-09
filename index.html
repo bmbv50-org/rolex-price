@@ -1174,6 +1174,7 @@ const SM_CSS = `
 #sm .sm-fh,#sm .sm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;cursor:pointer}
 #sm .sm-fh{background:#EAF1ED;font-weight:700;color:#0B5C3F}
 #sm .sm-row{border-top:1px solid #E2E0D8}#sm .sm-row small{display:block;color:#6B6F66;font-size:11.5px}
+#sm .sm-chips{display:flex;gap:8px;align-items:center;flex-shrink:0}#sm .sm-pair{display:flex;align-items:center;gap:4px}#sm .sm-lab{font-size:11.5px;color:#6B6F66;font-weight:600}#sm .sm-labu{color:#8A5A00}
 #sm .sm-var{padding-left:26px;background:#FAFAF7}#sm .sm-addr{justify-content:center;color:#0B5C3F;font-size:13.5px;font-weight:600}
 #sm .sm-chip{min-width:62px;text-align:center;border-radius:8px;padding:5px 8px;font-weight:700;background:#EAF1ED;color:#0B5C3F;font-size:14px}
 #sm .sm-inh{background:#EEF0F6;color:#3A4A8C}#sm .sm-need{background:#FFF3D6;color:#8A5A00;font-size:12px}
@@ -1230,8 +1231,12 @@ function smBrandList(b) {
     h += `<div class="sm-fam"><div class="sm-fh" ${smAct("model", { b, m: g.name })}><span>${esc(g.name)}</span><span class="sm-chip ${hm != null ? "sm-inh" : "sm-need"}">${hm != null ? "Model " + hm + "%" : "Set model %"}</span></div>`;
     for (const it of show) {
       const e = smEff(g, it);
-      h += `<div class="sm-row" ${smAct("ref", { b, m: g.name, r: it.ref })}><span><b>${esc(it.ref)}</b><small>${e.t === "inh" ? "inherited from model" : esc(it.note || "")}</small></span>${smChip(e)}</div>`;
-      for (const v of g.vars[it.ref] || []) h += `<div class="sm-row sm-var" ${smAct("var", { b, m: g.name, r: it.ref, v: v.variant })}><span>${esc(v.variant)}</span><span class="sm-chip">${Number(v.margin)}%</span></div>`;
+      const vs = g.vars[it.ref] || [], used = vs.find((v) => v.variant.toLowerCase() === "used");
+      const chips = used
+        ? `<span class="sm-pair"><span class="sm-lab">New</span>${smChip(e)}</span><span class="sm-pair" ${smAct("var", { b, m: g.name, r: it.ref, v: used.variant })}><span class="sm-lab sm-labu">Used</span><span class="sm-chip">${used.margin != null ? Number(used.margin) + "%" : "—"}</span></span>`
+        : smChip(e);
+      h += `<div class="sm-row" ${smAct("ref", { b, m: g.name, r: it.ref })}><span><b>${esc(it.ref)}</b><small>${e.t === "inh" ? "inherited from model" : esc(it.note || "")}</small></span><span class="sm-chips">${chips}</span></div>`;
+      for (const v of vs.filter((x) => x !== used)) h += `<div class="sm-row sm-var" ${smAct("var", { b, m: g.name, r: it.ref, v: v.variant })}><span>${esc(v.variant)}</span><span class="sm-chip">${Number(v.margin)}%</span></div>`;
     }
     h += `<div class="sm-row sm-addr" ${smAct("newref", { b, m: g.name })}>+ Add reference</div></div>`;
   }
@@ -1394,7 +1399,7 @@ window.addEventListener("beforeunload", stopHeartbeat);
 // وإن تغيّر نعيد التحميل. لا شيء يضيع: الساعة والسعر المُدخل محفوظان
 // بالتخزين المحلي (persist) ويرجعان بعد التحميل، والدخول يبقى قائمًا.
 // الفحص عند العودة فقط — لا مؤقّت — حتى لا تُعاد الصفحة وهو يكتب سعرًا.
-const BUILD = "2026-12-03-surcharge";
+const BUILD = "2026-12-09-usedinline";
 let lastBuildCheck = 0;
 async function checkBuild() {
   if (Date.now() - lastBuildCheck < 60000) return;   // مرة كل دقيقة على الأكثر
