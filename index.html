@@ -145,7 +145,7 @@ input:focus,textarea:focus{border-color:var(--grn)}
 .f{flex:0 0 auto;padding:9px 15px;border-radius:11px;font-size:14px;font-weight:700;border:1.5px solid var(--line);background:var(--card);color:var(--txt)}
 .f.on{background:var(--grn);color:#fff;border-color:var(--grn)}
 .bstrip{margin-bottom:6px}
-.f.b{font-size:15px;padding:8px 20px}
+.f.b{font-size:15px;padding:8px 14px}
 .f.add{border-style:dashed;color:var(--grn);font-weight:600}
 .igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
 .i{padding:9px 5px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);
@@ -422,8 +422,10 @@ function srcLabel() {
     const d = new Date(String(a.date).replace(" ", "T") + "Z");
     const days = Math.floor((Date.now() - d.getTime()) / 864e5);
     const lab = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    const stale = a.src !== "cartier" && days > 10;
-    return { t: `Auto · ${a.src === "cartier" ? "Cartier" : "Rolex"} group · ${lab}${stale ? " · old" : ""}`, warn: stale };
+    // كارتير وAP وباتيك قنواتها تُحدَّث نادرًا: نعرض التاريخ بلا وسم «old»
+    const SRC = { rolex: "Rolex group", cartier: "Cartier channel", ap: "AP channel", pk: "Patek channel" };
+    const stale = !["cartier", "ap", "pk"].includes(a.src) && days > 10;
+    return { t: `Auto · ${SRC[a.src] || "Rolex group"} · ${lab}${stale ? " · old" : ""}`, warn: stale };
   }
   return { t: priceSrc === "manual" ? "Manual price" : "No group price", warn: false };
 }
@@ -463,7 +465,7 @@ function boot() {
 
 // البراند: العائلات القديمة بلا حقل brand تُعامل رولكس، فبيانات
 // Supabase الحالية تبقى كما هي ولا يُكسر شيء.
-const BRANDS = ["Rolex", "Cartier"];
+const BRANDS = ["Rolex", "Cartier", "Audemars Piguet", "Patek Philippe"];
 // البيانات المحفوظة تحمل «كارتير» بالعربي في ٨ عائلات — نطبّعها هنا
 // فلا يفرغ تبويب كارتير، وتبقى تعمل لو رجعت بيانات قديمة
 const BRAND_AR = { "رولكس": "Rolex", "كارتير": "Cartier" };
@@ -1399,7 +1401,7 @@ window.addEventListener("beforeunload", stopHeartbeat);
 // وإن تغيّر نعيد التحميل. لا شيء يضيع: الساعة والسعر المُدخل محفوظان
 // بالتخزين المحلي (persist) ويرجعان بعد التحميل، والدخول يبقى قائمًا.
 // الفحص عند العودة فقط — لا مؤقّت — حتى لا تُعاد الصفحة وهو يكتب سعرًا.
-const BUILD = "2026-12-09-usedinline";
+const BUILD = "2026-12-09-appatek";
 let lastBuildCheck = 0;
 async function checkBuild() {
   if (Date.now() - lastBuildCheck < 60000) return;   // مرة كل دقيقة على الأكثر
